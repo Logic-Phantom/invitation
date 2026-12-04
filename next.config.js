@@ -1,23 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  images: {
-    unoptimized: true, // 이미지 최적화 비활성화
-    domains: ['localhost'],
-    remotePatterns: [
+  async headers() {
+    return [
       {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '3000',
-        pathname: '/**',
+        source: '/:path(videos|images|music)/:file*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }],
       },
-      {
-        protocol: 'https',
-        hostname: 'localhost',
-        port: '3000',
-        pathname: '/**',
-      },
-    ],
+    ];
   },
 };
 
-module.exports = nextConfig; 
+module.exports = nextConfig;

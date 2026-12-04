@@ -1,0 +1,46 @@
+MIT License (code and layout only)
+
+Copyright (c) 2025-2026 Logic-Phantom
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the software in this repository (the source code, configuration files and
+page layout/design, hereinafter the "Software"), to deal in the Software
+without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+EXCLUDED: PERSONAL MEDIA AND INFORMATION (NOT LICENSED)
+------------------------------------------------------------------------------
+
+The license above does NOT cover the following. All rights are reserved, and
+they may not be used, copied, modified or redistributed:
+
+  - Every file under public/images/  (photos, cover frame, handwritten
+    greeting image, favicon, share image)
+  - Every file under public/videos/
+  - Every file under public/music/   (the song is a cover; the original
+    composition is copyrighted by its respective owners)
+  - The personal information in app/config.ts (names, dates, venue,
+    bank accounts)
+
+If you use this repository as a template, remove these files and replace them
+with your own.
+
+------------------------------------------------------------------------------
+[한국어 요약]
+코드와 레이아웃(틀)은 MIT 라이선스로 자유롭게 사용할 수 있습니다.
+단, public/images, public/videos, public/music 의 사진·영상·음악과
+app/config.ts 의 개인 정보는 사용할 수 없습니다. 본인 자료로 교체해서 사용해 주세요.

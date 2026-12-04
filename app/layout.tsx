@@ -1,50 +1,59 @@
-import type { Metadata } from 'next'
-import { Noto_Serif_KR, Noto_Sans_KR } from 'next/font/google'
-import './globals.css'
-import BgmController from './components/BgmController'
+import type { Metadata, Viewport } from 'next';
+import { Cormorant_Garamond, Gowun_Batang } from 'next/font/google';
+import './globals.css';
+import { SITE } from './config';
 
-const notoSerif = Noto_Serif_KR({ 
+const gowun = Gowun_Batang({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-noto-serif'
-})
+  weight: ['400', '700'],
+  variable: '--font-gowun',
+  display: 'swap',
+});
 
-const notoSans = Noto_Sans_KR({
+const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
-  weight: ['400', '500', '700'],
-  variable: '--font-noto-sans'
-})
+  weight: ['400', '500'],
+  style: ['normal', 'italic'],
+  variable: '--font-cormorant',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
-  title: '채명 & 서현',
-  description: '소중한 분들을 초대합니다',
-  icons: {
-    icon: [
-      { url: '/images/favicon.png' },
-      { url: '/favicon.ico' }
-    ],
+  // Vercel 배포 주소가 자동으로 잡히고, 커스텀 도메인을 쓰면 NEXT_PUBLIC_SITE_URL 로 지정하세요.
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : 'http://localhost:3000'),
+  ),
+  title: SITE.title,
+  description: SITE.description,
+  icons: { icon: '/images/favicon.png' },
+  openGraph: {
+    title: SITE.title,
+    description: SITE.description,
+    images: [{ url: SITE.ogImage, width: 1200, height: 630 }],
+    type: 'website',
+    locale: 'ko_KR',
   },
-  viewport: {
-    width: 'device-width',
-    initialScale: 1,
-    maximumScale: 1,
-    userScalable: false,
-  },
-}
+};
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#ffffff',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`${notoSerif.variable} ${notoSans.variable}`}>
-      <body className={`${notoSans.className} antialiased`}>
-        <main className="min-h-screen bg-white text-gray-900">
-          {children}
-        </main>
-        <BgmController />
-      </body>
+    <html lang="ko" className={`${gowun.variable} ${cormorant.variable}`}>
+      <head>
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+        />
+      </head>
+      <body>{children}</body>
     </html>
-  )
-} 
+  );
+}

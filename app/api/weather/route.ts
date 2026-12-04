@@ -1,188 +1,67 @@
 import { NextResponse } from 'next/server';
+import { VENUE, WEDDING } from '../../config';
 
-async function fetchWeather(base_date: string, base_time: string, nx: number, ny: number, apiKey: string) {
-  const apiUrl = `http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?` +
-    `serviceKey=${apiKey}&` +
-    `pageNo=1&` +
-    `numOfRows=1000&` +
-    `dataType=JSON&` +
-    `base_date=${base_date}&` +
-    `base_time=${base_time}&` +
-    `nx=${nx}&` +
-    `ny=${ny}`;
+/**
+ * 기상청 단기예보(공공데이터포털 VilageFcstInfoService_2.0)로 예식 당일 날씨를 돌려줍니다.
+ * 단기예보는 발표 시점부터 약 3일 뒤까지만 제공되므로, 그 전에는 { available: false } 를 반환합니다.
+ *
+ * 공공데이터포털은 해외 IP 요청을 거부하는 경우가 많아 서울 리전(icn1)에서 실행합니다 (vercel.json 의 regions).
+ */
+export const dynamic = 'force-dynamic';
 
-  console.log('Fetching weather from:', apiUrl.replace(apiKey, 'API_KEY_HIDDEN'));
+const KST = 9 * 60 * 60 * 1000;
+const BASE_HOURS = [2, 5, 8, 11, 14, 17, 20, 23];
+const SKY: Record<string, string> = { '1': '맑음', '3': '구름 많음', '4': '흐림' };
+const PTY: Record<string, string> = { '1': '비', '2': '비/눈', '3': '눈', '4': '소나기' };
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10000); // 10초 타임아웃
+type Item = { category: string; fcstDate: string; fcstTime: string; fcstValue: string };
 
-  try {
-    const response = await fetch(apiUrl, {
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-        'User-Agent': 'Mozilla/5.0 (compatible; WeatherApp/1.0)',
-      },
-      signal: controller.signal,
-    });
+const ymd = (d: Date) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
 
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const data = await response.json();
-    console.log('API response status:', response.status);
-    console.log('API response resultCode:', data?.response?.header?.resultCode);
-    
-    return { data, response };
-  } catch (error) {
-    clearTimeout(timeoutId);
-    console.error('fetchWeather error:', error);
-    throw error;
+/** 가장 최근 발표 시각 (발표 후 API 반영까지 약 10분 여유) */
+function latestBase(nowMs: number) {
+  const k = new Date(nowMs + KST - 15 * 60 * 1000);
+  const hour = k.getUTCHours();
+  const base = [...BASE_HOURS].reverse().find((h) => h <= hour);
+  if (base === undefined) {
+    const prev = new Date(k.getTime() - 24 * 60 * 60 * 1000);
+    return { date: ymd(prev), time: '2300' };
   }
+  return { date: ymd(k), time: `${String(base).padStart(2, '0')}00` };
 }
 
 export async function GET() {
+  const key = process.env.KMA_API_KEY;
+  const wedding = new Date(WEDDING.dateTime);
+  const now = Date.now();
+  const daysLeft = (wedding.getTime() - now) / 86_400_000;
+
+  if (!key) return NextResponse.json({ available: false, reason: 'no-key' });
+  if (daysLeft > 3 || daysLeft < -1) return NextResponse.json({ available: false, reason: 'out-of-range' });
+
+  const { date, time } = latestBase(now);
+  // 인코딩된 키(% 포함)는 그대로, 디코딩된 키는 인코딩해서 사용
+  const serviceKey = key.includes('%') ? key : encodeURIComponent(key);
+  const { nx, ny } = VENUE.kmaGrid;
+  const url =
+    `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=${serviceKey}` +
+    `&pageNo=1&numOfRows=1000&dataType=JSON&base_date=${date}&base_time=${time}&nx=${nx}&ny=${ny}`;
+
   try {
-    // 환경변수 디버깅 (Vercel 환경 확인용)
-    console.log('=== Vercel Environment Check ===');
-    console.log('KMA_API_KEY exists:', !!process.env.KMA_API_KEY);
-    console.log('KMA_API_KEY length:', process.env.KMA_API_KEY?.length || 0);
-    console.log('NODE_ENV:', process.env.NODE_ENV);
-    console.log('VERCEL_ENV:', process.env.VERCEL_ENV);
-    console.log('VERCEL_URL:', process.env.VERCEL_URL);
-    
-    // API 키 확인 - 없으면 더미 데이터 반환
-    if (!process.env.KMA_API_KEY) {
-      console.log('KMA_API_KEY not found, returning dummy data');
-      const dummyData = {
-        response: {
-          header: {
-            resultCode: "00",
-            resultMsg: "NORMAL_SERVICE (DUMMY DATA - API KEY NOT SET)"
-          },
-          body: {
-            items: {
-              item: [
-                {
-                  fcstDate: "20260627",
-                  fcstTime: "0600",
-                  category: "TMP",
-                  fcstValue: "22"
-                },
-                {
-                  fcstDate: "20260627",
-                  fcstTime: "0600", 
-                  category: "SKY",
-                  fcstValue: "1"
-                },
-                {
-                  fcstDate: "20260627",
-                  fcstTime: "0600",
-                  category: "PTY",
-                  fcstValue: "0"
-                }
-              ]
-            }
-          }
-        }
-      };
-      return NextResponse.json(dummyData);
-    }
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000), next: { revalidate: 1800 } });
+    const data = await res.json();
+    const items: Item[] = data?.response?.body?.items?.item ?? [];
+    const wk = new Date(wedding.getTime() + KST);
+    const targetDate = ymd(wk);
+    const targetTime = `${String(wk.getUTCHours()).padStart(2, '0')}00`;
+    const pick = (cat: string) => items.find((i) => i.category === cat && i.fcstDate === targetDate && i.fcstTime === targetTime)?.fcstValue;
 
-    // 서울 좌표 (경복궁)
-    const nx = 60;  // 경복궁 격자 X 좌표
-    const ny = 127; // 경복궁 격자 Y 좌표
-    const apiKey = process.env.KMA_API_KEY;
-
-    // base_time 계산 (기존 로직 유지)
-    const now = new Date();
-    const hour = now.getHours();
-    let base_time;
-    if (hour < 2) {
-      base_time = '2300';
-    } else if (hour < 5) {
-      base_time = '0200';
-    } else if (hour < 8) {
-      base_time = '0500';
-    } else if (hour < 11) {
-      base_time = '0800';
-    } else if (hour < 14) {
-      base_time = '1100';
-    } else if (hour < 17) {
-      base_time = '1400';
-    } else if (hour < 20) {
-      base_time = '1700';
-    } else if (hour < 23) {
-      base_time = '2000';
-    } else {
-      base_time = '2300';
-    }
-
-    // 오늘 날짜로 시도 (실제 날씨 데이터)
-    const koreaTimeOffset = 9 * 60; // 9시간을 분으로
-    const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-    const koreaTime = new Date(utc + (koreaTimeOffset * 60000));
-    let base_date = koreaTime.toISOString().slice(0, 10).replace(/-/g, '');
-    
-    try {
-      console.log(`Trying to fetch weather for ${base_date} at ${base_time}`);
-      const { data, response } = await fetchWeather(base_date, base_time, nx, ny, apiKey);
-      const resultCode = data?.response?.header?.resultCode;
-      const items = data?.response?.body?.items?.item;
-      
-      console.log('API resultCode:', resultCode);
-      console.log('Items count:', items?.length || 0);
-      
-      if (resultCode === '00' && items && items.length > 0) {
-        console.log('Successfully fetched weather data for today');
-        return NextResponse.json(data);
-      } else if (resultCode !== '00') {
-        console.log('API returned error:', data?.response?.header?.resultMsg);
-      }
-    } catch (error) {
-      console.error('Error fetching weather for today:', error);
-    }
-
-    // 2026-06-27로 폴백 시도 (결혼식 날짜)
-    try {
-      base_date = "20260627";
-      console.log(`Fallback: trying to fetch weather for ${base_date} at ${base_time}`);
-      const { data, response } = await fetchWeather(base_date, base_time, nx, ny, apiKey);
-      const resultCode2 = data?.response?.header?.resultCode;
-      const items2 = data?.response?.body?.items?.item;
-      
-      if (resultCode2 === '00' && items2 && items2.length > 0) {
-        console.log('Successfully fetched weather data for 2026-06-27');
-        return NextResponse.json(data);
-      }
-    } catch (error) {
-      console.error('Error fetching weather for 2026-06-27:', error);
-    }
-
-    // 둘 다 실패하면 더미 데이터 반환
-    console.log('Both API calls failed, returning dummy data');
-    return NextResponse.json({
-      response: {
-        header: { resultCode: "00", resultMsg: "DUMMY_DATA_FALLBACK" },
-        body: {
-          items: {
-            item: [
-              { fcstDate: "20260627", fcstTime: "1400", category: "TMP", fcstValue: "22" },
-              { fcstDate: "20260627", fcstTime: "1400", category: "SKY", fcstValue: "1" },
-              { fcstDate: "20260627", fcstTime: "1400", category: "PTY", fcstValue: "0" }
-            ]
-          }
-        }
-      }
-    });
-  } catch (error) {
-    console.error('Weather API Error:', error);
-    return NextResponse.json(
-      { error: '날씨 정보를 가져오는데 실패했습니다.' },
-      { status: 500 }
-    );
+    const tmp = pick('TMP');
+    if (!tmp) return NextResponse.json({ available: false, reason: data?.response?.header?.resultMsg ?? 'no-data' });
+    const pty = pick('PTY') ?? '0';
+    const sky = PTY[pty] ?? SKY[pick('SKY') ?? '1'] ?? '맑음';
+    return NextResponse.json({ available: true, temp: tmp, sky, pop: pick('POP') ?? null });
+  } catch {
+    return NextResponse.json({ available: false, reason: 'fetch-failed' });
   }
-} 
+}
